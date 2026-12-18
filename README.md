@@ -1,0 +1,81 @@
+# RepoSentinel
+
+Find the commit that introduced a security warning, even when a later commit fixed it.
+
+## Try the demo
+
+With Git and Python 3.10+ installed, run
+
+```sh
+git clone https://github.com/harihara42798-oss/RepoSentinel.git
+cd RepoSentinel
+python demo.py
+```
+
+Open `report.html` to explore this three-commit example.
+
+| Commit | Change | Score |
+| --- | --- | ---: |
+| 1 | Read-only workflow | 100 |
+| 2 | Workflow granted write-all permissions | 75 |
+| 3 | Read-only permissions restored | 100 |
+
+An endpoint comparison gives a net change of zero. The timeline shows when the risk appeared and when it was resolved.
+
+## How it works
+
+A lightweight, offline Git security drift detector for developers and DevSecOps learners. Compare two committed snapshots to identify newly introduced, resolved and persistent security findings without checking out or executing the scanned code.
+
+## Features (v0.2.0)
+
+- Heuristic detection of credential patterns and tracked environment files; matched credential values are never reported.
+- GitHub Actions checks: broad write permissions, privileged pull request events, and unpinned action references.
+- Security Time Machine: compare any two Git commits and show the score delta and finding lifecycle.
+- JSON output for automation and an offline HTML dashboard for human review.
+- Optional CI exit code for new high-severity findings.
+- No third-party Python dependencies; no network calls.
+
+## Quick start
+
+Requires Python 3.10+ and Git. Run from the RepoSentinel directory.
+
+```bash
+python -m reposentinel --repo . --history 10 --html report.html
+python -m reposentinel --repo /path/to/your/repository --ref HEAD --html report.html --json report.json
+python -m reposentinel --repo /path/to/your/repository --baseline HEAD~1 --html report.html
+```
+
+Open `report.html` in your browser. On Windows, use a quoted path such as `--repo "C:\Users\YourName\project"` (or `--repo .` for the current folder if it is a Git repository). Baseline comparisons require at least two commits.
+
+For a self-contained demo, run `python demo.py`. It creates a temporary synthetic repository, compares three commits, and writes `report.html` and `report.json` to this directory.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Local Git repo] --> B[Read committed blobs]
+    B --> C[Heuristic checks]
+    C --> D[Compare finding identities]
+    D --> E[Score delta]
+    E --> F[HTML and JSON reports]
+```
+
+## Scoring and limitations
+
+Score starts at 100 and subtracts 25 for each high, 10 for medium and 4 for low finding, with a floor of zero. Finding identity is rule + file path, not an individual match. Renames may appear as introduced/resolved findings. This is a heuristic educational score, not a security guarantee. Regex rules may miss obfuscated credentials and complex YAML syntax, or produce false positives. Binary/non-UTF-8 files, symlinks, submodules and files over 1 MiB are skipped. Uncommitted changes and past secrets outside the selected snapshots are not scanned. The tool does not report matched values but file paths may still contain sensitive information. Review reports before publishing. Use only repositories you are authorized to inspect.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+For CI, add `--fail-on-new-high` to return exit status 1 for new high findings; without a baseline it checks all current high findings. Exit status 2 indicates an operational error. History mode follows the first parent for up to 100 commits and applies the exit check to the oldest and newest snapshots. Each snapshot requires a full scan. The included workflow runs tests and checks the latest commit against its first parent on pushes and pull requests.
+
+## Roadmap
+
+Dependency CVE intelligence (OSV), Semgrep/Gitleaks integration, pull request annotations, risk graphs and optional AI remediation explanations. These are planned, not implemented in this version.
+
+## License
+
+MIT. See LICENSE.
